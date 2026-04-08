@@ -26,6 +26,63 @@
     return String(s || '').trim();
   }
 
+  function normalizeEmail(s){
+    return String(s || '').trim().toLowerCase();
+  }
+
+  function isValidEmail(email){
+    // Reasonable check; Firebase also validates.
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  function normalizePhone(raw){
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    s = s.replace(/[^\d+]/g, '');
+
+    // If user enters 10 digits, assume India (+91)
+    if (/^\d{10}$/.test(s)) return '+91' + s;
+
+    // Basic E.164: + followed by 10-15 digits
+    if (/^\+\d{10,15}$/.test(s)) return s;
+
+    return '';
+  }
+
+  function passwordStrength(pw){
+    var s = String(pw || '');
+    var reasons = [];
+
+    var len = s.length;
+    var hasLower = /[a-z]/.test(s);
+    var hasUpper = /[A-Z]/.test(s);
+    var hasDigit = /\d/.test(s);
+    var hasSpecial = /[^A-Za-z0-9]/.test(s);
+
+    if (len < 8) reasons.push('Use at least 8 characters.');
+    if (!hasLower) reasons.push('Add a lowercase letter (a-z).');
+    if (!hasUpper) reasons.push('Add an uppercase letter (A-Z).');
+    if (!hasDigit) reasons.push('Add a number (0-9).');
+    if (!hasSpecial) reasons.push('Add a special character (example: ! @ #).');
+
+    var score = 0;
+    if (len >= 8) score += 1;
+    if (len >= 12) score += 1;
+    if (hasLower) score += 1;
+    if (hasUpper) score += 1;
+    if (hasDigit) score += 1;
+    if (hasSpecial) score += 1;
+
+    var label = 'Weak';
+    if (score >= 5) label = 'Strong';
+    else if (score >= 3) label = 'Medium';
+
+    // Strength percent: 0..100
+    var percent = Math.min(100, Math.round((score / 6) * 100));
+
+    return { score: score, label: label, percent: percent, reasons: reasons };
+  }
+
   function pad2(n){
     return String(n).padStart(2, '0');
   }
@@ -52,23 +109,32 @@
     authError: getEl('auth-error'),
 
     authView: getEl('auth-view'),
+    signInView: getEl('sign-in-view'),
+    signUpView: getEl('sign-up-view'),
     todoView: getEl('todo-view'),
 
     signOutBtn: getEl('sign-out-btn'),
+
+    goToSignUp: getEl('go-to-sign-up'),
+    goToSignIn: getEl('go-to-sign-in'),
+    toggleSignInPassword: getEl('toggle-sign-in-password'),
+    toggleSignUpPassword: getEl('toggle-sign-up-password'),
 
     signInEmail: getEl('sign-in-email'),
     signInPassword: getEl('sign-in-password'),
     signInBtn: getEl('sign-in-btn'),
 
+    signUpUsername: getEl('sign-up-username'),
     signUpEmail: getEl('sign-up-email'),
     signUpPassword: getEl('sign-up-password'),
     signUpPhone: getEl('sign-up-phone'),
     signUpBtn: getEl('sign-up-btn'),
 
-    welcome: getEl('welcome'),
+    pwStrengthBar: getEl('pw-strength-bar'),
+    pwStrengthLabel: getEl('pw-strength-label'),
+    pwStrengthReasons: getEl('pw-strength-reasons'),
 
-    phoneInput: getEl('phone-input'),
-    savePhoneBtn: getEl('save-phone-btn'),
+    welcome: getEl('welcome'),
 
     newTitle: getEl('new-todo-title'),
     newDue: getEl('new-todo-due'),
@@ -108,6 +174,123 @@
 
   var editingId = null;
   var editingDraft = { title: '', dueAt: NaN };
+  var currentProfile = null;
+  var pendingPostSignupSignOut = false;
+  var postSignupMessage = '';
+  var reminderTimer = null;
+  var remindedTodoIds = new Set();
+
+  function showSignIn(){
+    setHidden(ui.signInView, false);
+    setHidden(ui.signUpView, true);
+  }
+
+  function showSignUp(){
+    setHidden(ui.signInView, true);
+    setHidden(ui.signUpView, false);
+    updatePasswordStrengthUi(ui.signUpPassword.value);
+  }
+
+  function reminderStorageKey(){
+    if (!currentUser) return '';
+    return 'todo_reminded_' + currentUser.uid;
+  }
+
+  function loadReminderState(){
+    remindedTodoIds = new Set();
+    var key = reminderStorageKey();
+    if (!key) return;
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return;
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i]) remindedTodoIds.add(String(arr[i]));
+      }
+    } catch (_) {}
+  }
+
+  function saveReminderState(){
+    var key = reminderStorageKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(Array.from(remindedTodoIds)));
+    } catch (_) {}
+  }
+
+  function markReminded(todoId){
+    if (!todoId) return;
+    remindedTodoIds.add(String(todoId));
+    saveReminderState();
+  }
+
+  function unmarkReminded(todoId){
+    if (!todoId) return;
+    remindedTodoIds.delete(String(todoId));
+    saveReminderState();
+  }
+
+  function notifyReminder(todo){
+    var message = 'Reminder: "' + (todo.title || 'Todo') + '" is due at ' + formatDue(todo.dueAt) + '.';
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('Todo reminder (10 min)', { body: message });
+        return;
+      } catch (_) {}
+    }
+    // Free fallback when browser notifications are blocked/unsupported.
+    alert(message);
+  }
+
+  function checkDueSoonReminders(){
+    if (!currentUser || !Array.isArray(todos) || todos.length === 0) return;
+    var now = Date.now();
+    for (var i = 0; i < todos.length; i++) {
+      var t = todos[i];
+      if (!t || t.completed) continue;
+      if (!Number.isFinite(t.dueAt)) continue;
+      if (remindedTodoIds.has(String(t.id))) continue;
+      var msLeft = t.dueAt - now;
+      // Trigger once when task enters the "within 10 minutes" window.
+      if (msLeft > 0 && msLeft <= 10 * 60 * 1000) {
+        notifyReminder(t);
+        markReminded(t.id);
+      }
+    }
+  }
+
+  function startReminderLoop(){
+    stopReminderLoop();
+    checkDueSoonReminders();
+    reminderTimer = setInterval(checkDueSoonReminders, 30000);
+  }
+
+  function stopReminderLoop(){
+    if (!reminderTimer) return;
+    clearInterval(reminderTimer);
+    reminderTimer = null;
+  }
+
+  function setPasswordVisibility(input, makeVisible){
+    if (!input) return;
+    input.type = makeVisible ? 'text' : 'password';
+  }
+
+  function updatePasswordStrengthUi(pw){
+    var s = passwordStrength(pw);
+    if (ui.pwStrengthBar) ui.pwStrengthBar.style.width = s.percent + '%';
+    if (ui.pwStrengthLabel) ui.pwStrengthLabel.textContent = 'Strength: ' + s.label;
+    if (ui.pwStrengthReasons) {
+      ui.pwStrengthReasons.innerHTML = '';
+      for (var i = 0; i < s.reasons.length; i++) {
+        var li = document.createElement('li');
+        li.textContent = s.reasons[i];
+        ui.pwStrengthReasons.appendChild(li);
+      }
+    }
+    return s;
+  }
 
   function visibleTodos(){
     if (filter === 'active') return todos.filter(function(t){ return !t.completed; });
@@ -198,6 +381,7 @@
     }
 
     await updateTodo(editingId, { title: title, dueAt: dueAt });
+    unmarkReminded(editingId);
     cancelEdit();
   }
 
@@ -211,27 +395,20 @@
     await Promise.all(completed.map(function(t){ return deleteTodo(t.id); }));
   }
 
-  async function loadProfilePhone(){
-    if (!currentUser) return;
-    var snap = await db.collection('profiles').doc(currentUser.uid).get();
-    if (!snap.exists) {
-      ui.phoneInput.value = '';
-      return;
-    }
-    var data = snap.data() || {};
-    ui.phoneInput.value = data.phoneNumber || '';
+  async function loadProfile(){
+    if (!currentUser) return null;
+    var ref = db.collection('profiles').doc(currentUser.uid);
+    var snap = await ref.get();
+    if (!snap.exists) return null;
+    return snap.data() || null;
   }
 
-  async function savePhone(){
+  async function ensureProfileBasics(){
     if (!currentUser) return;
-
-    var phoneNumber = ui.phoneInput.value.trim();
-    if (!phoneNumber) return showError(ui.globalError, 'Please enter phone number.');
-
-    await db.collection('profiles').doc(currentUser.uid).set({
-      email: currentUser.email || '',
-      phoneNumber: phoneNumber,
-    }, { merge: true });
+    var ref = db.collection('profiles').doc(currentUser.uid);
+    var snap = await ref.get();
+    if (snap.exists) return;
+    await ref.set({ email: currentUser.email || '' }, { merge: true });
   }
 
   function render(){
@@ -315,7 +492,7 @@
         var titleSpan = document.createElement('span');
         titleSpan.className = 'todo-title';
         titleSpan.textContent = t.title;
-        titleSpan.addEventListener('dblclick', function(){ startEdit(t); });
+        titleSpan.dataset.action = 'start-edit';
 
         var dueSpan = document.createElement('span');
         dueSpan.className = 'todo-due';
@@ -327,9 +504,6 @@
         delBtn.dataset.action = 'delete';
         delBtn.textContent = 'Delete';
         delBtn.disabled = editingId !== null;
-        delBtn.addEventListener('click', function(){
-          deleteTodo(t.id).catch(function(err){ showError(ui.globalError, err && err.message ? err.message : String(err)); });
-        });
 
         li.appendChild(checkbox);
         li.appendChild(titleSpan);
@@ -345,13 +519,43 @@
   }
 
   function wireEvents(){
+    // Sign in / sign up navigation
+    ui.goToSignUp.addEventListener('click', function(){
+      clearError(ui.authError);
+      clearError(ui.globalError);
+      showSignUp();
+    });
+
+    ui.goToSignIn.addEventListener('click', function(){
+      clearError(ui.authError);
+      clearError(ui.globalError);
+      showSignIn();
+    });
+
+    ui.toggleSignInPassword.addEventListener('click', function(){
+      var makeVisible = ui.signInPassword.type === 'password';
+      setPasswordVisibility(ui.signInPassword, makeVisible);
+      ui.toggleSignInPassword.textContent = makeVisible ? 'Hide' : 'Show';
+    });
+
+    ui.toggleSignUpPassword.addEventListener('click', function(){
+      var makeVisible = ui.signUpPassword.type === 'password';
+      setPasswordVisibility(ui.signUpPassword, makeVisible);
+      ui.toggleSignUpPassword.textContent = makeVisible ? 'Hide' : 'Show';
+    });
+
+    ui.signUpPassword.addEventListener('input', function(){
+      updatePasswordStrengthUi(ui.signUpPassword.value);
+    });
+
     ui.signInBtn.addEventListener('click', function(){
       clearError(ui.authError);
       clearError(ui.globalError);
 
-      var email = ui.signInEmail.value.trim();
+      var email = normalizeEmail(ui.signInEmail.value);
       var pw = ui.signInPassword.value;
       if (!email || !pw) return showError(ui.authError, 'Enter email and password.');
+      if (!isValidEmail(email)) return showError(ui.authError, 'Enter a valid email address.');
 
       auth.signInWithEmailAndPassword(email, pw).catch(function(e){
         showError(ui.authError, e && e.message ? e.message : String(e));
@@ -362,31 +566,51 @@
       clearError(ui.authError);
       clearError(ui.globalError);
 
-      var email = ui.signUpEmail.value.trim();
+      var username = normalizeTitle(ui.signUpUsername.value);
+      var email = normalizeEmail(ui.signUpEmail.value);
       var pw = ui.signUpPassword.value;
-      var phoneNumber = ui.signUpPhone.value.trim();
+      var phoneNumber = normalizePhone(ui.signUpPhone.value);
 
+      if (!username || username.length < 3) return showError(ui.authError, 'Username must be at least 3 characters.');
       if (!email || !pw) return showError(ui.authError, 'Enter email and password.');
-      if (!phoneNumber) return showError(ui.authError, 'Phone number is required for SMS reminders.');
+      if (!isValidEmail(email)) return showError(ui.authError, 'Enter a valid email address.');
+      if (!phoneNumber) return showError(ui.authError, 'Enter a valid phone number (example: +919876543210).');
 
+      var strength = updatePasswordStrengthUi(pw);
+      if (pw.length < 8 || strength.score < 3) return showError(ui.authError, 'Password is too weak. Please follow the suggestions.');
+
+      pendingPostSignupSignOut = true;
+      postSignupMessage = 'Account created. Please sign in.';
       auth.createUserWithEmailAndPassword(email, pw)
         .then(function(cred){
           return db.collection('profiles').doc(cred.user.uid).set({
             email: email,
+            username: username,
             phoneNumber: phoneNumber,
           }, { merge: true });
         })
+        .then(function(){
+          // Force user back to sign-in after account creation.
+          return auth.signOut();
+        })
+        .then(function(){
+          ui.signUpUsername.value = '';
+          ui.signUpEmail.value = '';
+          ui.signUpPassword.value = '';
+          ui.signUpPhone.value = '';
+          updatePasswordStrengthUi('');
+          showSignIn();
+          showError(ui.authError, postSignupMessage || 'Account created. Please sign in.');
+        })
         .catch(function(e){
+          pendingPostSignupSignOut = false;
+          postSignupMessage = '';
           showError(ui.authError, e && e.message ? e.message : String(e));
         });
     });
 
     ui.signOutBtn.addEventListener('click', function(){
       auth.signOut().catch(function(e){});
-    });
-
-    ui.savePhoneBtn.addEventListener('click', function(){
-      savePhone().catch(function(e){ showError(ui.globalError, e && e.message ? e.message : String(e)); });
     });
 
     ui.addBtn.addEventListener('click', function(){
@@ -422,6 +646,28 @@
         showError(ui.globalError, err && err.message ? err.message : String(err));
       });
     });
+
+    ui.list.addEventListener('dblclick', function(e){
+      var target = e.target;
+      if (!target || !target.dataset || target.dataset.action !== 'start-edit') return;
+      if (editingId !== null) return;
+      var li = target.closest ? target.closest('li.todo') : null;
+      if (!li || !li.dataset || !li.dataset.id) return;
+      var todo = todos.find(function(t){ return t.id === li.dataset.id; });
+      if (!todo) return;
+      startEdit(todo);
+    });
+
+    ui.list.addEventListener('click', function(e){
+      var target = e.target;
+      if (!target || !target.dataset || !target.dataset.action) return;
+      var action = target.dataset.action;
+      if (action !== 'delete') return;
+      if (target.disabled) return;
+      var li = target.closest ? target.closest('li.todo') : null;
+      if (!li || !li.dataset || !li.dataset.id) return;
+      deleteTodo(li.dataset.id).catch(function(err){ showError(ui.globalError, err && err.message ? err.message : String(err)); });
+    });
   }
 
   function showLoggedIn(){
@@ -434,6 +680,7 @@
     setHidden(ui.todoView, true);
     setHidden(ui.authView, false);
     ui.signOutBtn.hidden = true;
+    showSignIn();
   }
 
   function init(){
@@ -442,15 +689,30 @@
     auth.onAuthStateChanged(function(user){
       currentUser = user;
 
+      if (user && pendingPostSignupSignOut) {
+        showLoggedOut();
+        showSignIn();
+        auth.signOut()
+          .then(function(){
+            showError(ui.authError, postSignupMessage || 'Account created. Please sign in.');
+          })
+          .finally(function(){
+            pendingPostSignupSignOut = false;
+            postSignupMessage = '';
+          });
+        return;
+      }
+
       if (!user) {
         if (unsubscribeTodos) unsubscribeTodos();
         unsubscribeTodos = null;
+        stopReminderLoop();
         todos = [];
         editingId = null;
         filter = 'all';
         ui.newTitle.value = '';
         ui.newDue.value = '';
-        ui.phoneInput.value = '';
+        currentProfile = null;
         showLoggedOut();
         render();
         return;
@@ -458,11 +720,24 @@
 
       showLoggedIn();
       ui.welcome.textContent = 'Signed in as ' + (user.email || user.uid);
+      loadReminderState();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission().catch(function(){});
+      }
 
       if (unsubscribeTodos) unsubscribeTodos();
       unsubscribeTodos = null;
 
-      loadProfilePhone().catch(function(e){}).finally(function(){
+      ensureProfileBasics()
+        .then(function(){ return loadProfile(); })
+        .then(function(profile){
+          currentProfile = profile;
+          if (profile && profile.username) {
+            ui.welcome.textContent = 'Welcome, ' + profile.username + ' (' + (user.email || user.uid) + ')';
+          }
+        })
+        .catch(function(){})
+        .finally(function(){
         var query = db.collection('users').doc(currentUser.uid).collection('todos').orderBy('dueAt', 'asc');
         unsubscribeTodos = query.onSnapshot(function(snap){
           todos = snap.docs.map(function(d){
@@ -480,7 +755,9 @@
           }
 
           render();
+          checkDueSoonReminders();
         });
+        startReminderLoop();
       });
     });
 

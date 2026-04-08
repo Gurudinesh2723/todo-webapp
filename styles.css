@@ -40,6 +40,9 @@ body{
 
 .view[hidden]{display:none}
 
+.auth-page{display:block}
+.auth-page[hidden]{display:none}
+
 .auth-grid{
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -60,6 +63,66 @@ body{
 .form-row{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .form-row:first-child{margin-top:0}
 .form-row label{color:var(--muted);font-size:13px}
+
+.hint{
+  color:rgba(170,179,214,.85);
+  font-size:12px;
+  line-height:1.35;
+}
+
+.linklike{
+  border:0;
+  background:transparent;
+  color:var(--accent);
+  font-weight:700;
+  padding:0;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.linklike:hover{filter:brightness(1.05)}
+
+.password-row{
+  display:flex;
+  gap:10px;
+  align-items:stretch;
+}
+.password-row input{flex:1}
+
+.secondary.small{
+  padding:10px 12px;
+  border-radius:12px;
+}
+
+.strength{
+  margin-top:10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.strength-bar{
+  height:10px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:rgba(0,0,0,.12);
+  overflow:hidden;
+}
+.strength-bar span{
+  display:block;
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg, rgba(255,107,107,.95), rgba(106,166,255,.9));
+  transition:width .18s ease;
+}
+.strength-label{color:var(--muted);font-size:13px}
+.strength-reasons{
+  margin:0;
+  padding-left:16px;
+  color:rgba(170,179,214,.95);
+  font-size:12px;
+  line-height:1.35;
+}
+.strength-reasons:empty{display:none}
 
 input{
   padding:12px 14px;
@@ -108,9 +171,6 @@ input:focus{border-color:rgba(106,166,255,.65);box-shadow:0 0 0 3px rgba(106,166
 }
 .secondary:hover{border-color:rgba(255,255,255,.35);color:var(--text)}
 .secondary:disabled{opacity:.55;cursor:not-allowed}
-
-.phone-save{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.phone-save input{min-width: 240px}
 
 .account-bar{
   display:flex;
@@ -258,6 +318,5 @@ input:focus{border-color:rgba(106,166,255,.65);box-shadow:0 0 0 3px rgba(106,166
 
 @media (max-width:560px){
   .composer{flex-direction:column}
-  .phone-save{justify-content:flex-start}
   #add-btn{width:100%}
 }

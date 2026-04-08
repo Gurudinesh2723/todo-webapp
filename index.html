@@ -1,77 +1,98 @@
 ﻿<!doctype html>
-<html lang= en>
+<html lang="en">
   <head>
-    <meta charset=utf-8 />
-    <meta name=viewport content=width=device-width initial-scale=1 />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Todo (Firebase)</title>
-    <link rel=stylesheet href=./styles.css />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class=app role=application aria-label=Todo app>
-      <header class=header>
-        <div class=top-row>
+    <main class="app" role="application" aria-label="Todo app">
+      <header class="header">
+        <div class="top-row">
           <div>
             <h1>Todo</h1>
-            <p class=subtle>Login required. Email + SMS reminders at morning/night.</p>
+            <p class="subtle">Login required. SMS reminder 10 minutes before each due time.</p>
           </div>
-          <div class=auth-actions>
-            <button id=sign-out-btn type=button class=secondary hidden>Sign out</button>
+          <div class="auth-actions">
+            <button id="sign-out-btn" type="button" class="secondary" hidden>Sign out</button>
           </div>
         </div>
       </header>
 
-      <div id=global-error class=error hidden></div>
+      <div id="global-error" class="error" hidden></div>
 
-      <section id=auth-view class=view>
-        <div class=auth-grid>
-          <div class=auth-card>
+      <section id="auth-view" class="view">
+        <!-- Sign in page -->
+        <section id="sign-in-view" class="auth-page">
+          <div class="auth-card">
             <h2>Sign in</h2>
-            <div class=form-row>
-              <label for=sign-in-email>Email</label>
-              <input id=sign-in-email type=email autocomplete=email />
+            <div class="form-row">
+              <label for="sign-in-email">Email</label>
+              <input id="sign-in-email" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" />
             </div>
-            <div class=form-row>
-              <label for=sign-in-password>Password</label>
-              <input id=sign-in-password type=password autocomplete=current-password />
+            <div class="form-row">
+              <label for="sign-in-password">Password</label>
+              <div class="password-row">
+                <input id="sign-in-password" type="password" autocomplete="current-password" />
+                <button id="toggle-sign-in-password" type="button" class="secondary small">Show</button>
+              </div>
             </div>
-            <div class=form-row>
-              <button id=sign-in-btn type=button class=primary>Sign in</button>
+            <div class="form-row">
+              <button id="sign-in-btn" type="button" class="primary">Sign in</button>
             </div>
+            <p class="help">
+              Don’t have an account?
+              <button id="go-to-sign-up" type="button" class="linklike">Create one</button>
+            </p>
           </div>
 
-          <div class=auth-card>
+        </section>
+
+        <!-- Create account page -->
+        <section id="sign-up-view" class="auth-page" hidden>
+          <div class="auth-card">
             <h2>Create account</h2>
-            <div class=form-row>
-              <label for=sign-up-email>Email</label>
-              <input id=sign-up-email type=email autocomplete=email />
+            <div class="form-row">
+              <label for="sign-up-username">Username</label>
+              <input id="sign-up-username" type="text" autocomplete="username" placeholder="Your name" />
             </div>
-            <div class=form-row>
-              <label for=sign-up-password>Password</label>
-              <input id=sign-up-password type=password autocomplete=new-password />
+            <div class="form-row">
+              <label for="sign-up-email">Email</label>
+              <input id="sign-up-email" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" />
             </div>
-            <div class=form-row>
-              <label for=sign-up-phone>Phone (for SMS)</label>
-              <input id=sign-up-phone type=tel placeholder=+15551234567 autocomplete=tel />
+            <div class="form-row">
+              <label for="sign-up-phone">Phone number</label>
+              <input id="sign-up-phone" type="tel" inputmode="tel" placeholder="+91XXXXXXXXXX or 10-digit" autocomplete="tel" />
+              <div class="hint">Use international format (example: +919876543210). If you enter 10 digits, we’ll treat it as India (+91).</div>
             </div>
-            <div class=form-row>
-              <button id=sign-up-btn type=button class=primary>Create account</button>
+            <div class="form-row">
+              <label for="sign-up-password">Password</label>
+              <div class="password-row">
+                <input id="sign-up-password" type="password" autocomplete="new-password" />
+                <button id="toggle-sign-up-password" type="button" class="secondary small">Show</button>
+              </div>
+              <div class="strength">
+                <div class="strength-bar" aria-hidden="true"><span id="pw-strength-bar"></span></div>
+                <div id="pw-strength-label" class="strength-label">Strength: —</div>
+                <ul id="pw-strength-reasons" class="strength-reasons"></ul>
+              </div>
             </div>
+            <div class="form-row">
+              <button id="sign-up-btn" type="button" class="primary">Create account</button>
+            </div>
+            <p class="help">
+              Already have an account?
+              <button id="go-to-sign-in" type="button" class="linklike">Back to sign in</button>
+            </p>
           </div>
-        </div>
-
-        <div id=auth-error class=error hidden></div>
-        <p class=help>If you don’t have an account, use Create account. Todos are saved per user.</p>
+        </section>
+        <div id="auth-error" class="error" hidden></div>
       </section>
 
-      <section id=todo-view class=view hidden>
-        <div class=account-bar>
-          <div class=welcome id=welcome></div>
-
-          <div class=phone-save>
-            <label for=phone-input>Phone (SMS)</label>
-            <input id=phone-input type=tel placeholder=+15551234567 />
-            <button id=save-phone-btn type=button class=secondary>Save</button>
-          </div>
+      <section id="todo-view" class="view" hidden>
+        <div class="account-bar">
+          <div class="welcome" id="welcome"></div>
         </div>
 
         <section class=composer aria-label=Add todo>
@@ -118,13 +139,13 @@
     </main>
 
     <!-- Create/update this local file: todo-webapp/firebase-config.js -->
-    <script src=./firebase-config.js></script>
+    <script src="./firebase-config.js"></script>
 
     <!-- Firebase compat (no build step) -->
-    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js></script>
-    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js></script>
-    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
-    <script src=./app.js></script>
+    <script src="./app.js"></script>
   </body>
 </html>
