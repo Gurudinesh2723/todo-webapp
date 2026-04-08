@@ -1,0 +1,10 @@
+node_modules/
+functions/node_modules/
+
+.env
+*.log
+.DS_Store
+
+# Do not commit real Firebase config (keep it local).
+firebase-config.js
+

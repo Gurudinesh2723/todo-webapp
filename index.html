@@ -1,0 +1,130 @@
+﻿<!doctype html>
+<html lang= en>
+  <head>
+    <meta charset=utf-8 />
+    <meta name=viewport content=width=device-width initial-scale=1 />
+    <title>Todo (Firebase)</title>
+    <link rel=stylesheet href=./styles.css />
+  </head>
+  <body>
+    <main class=app role=application aria-label=Todo app>
+      <header class=header>
+        <div class=top-row>
+          <div>
+            <h1>Todo</h1>
+            <p class=subtle>Login required. Email + SMS reminders at morning/night.</p>
+          </div>
+          <div class=auth-actions>
+            <button id=sign-out-btn type=button class=secondary hidden>Sign out</button>
+          </div>
+        </div>
+      </header>
+
+      <div id=global-error class=error hidden></div>
+
+      <section id=auth-view class=view>
+        <div class=auth-grid>
+          <div class=auth-card>
+            <h2>Sign in</h2>
+            <div class=form-row>
+              <label for=sign-in-email>Email</label>
+              <input id=sign-in-email type=email autocomplete=email />
+            </div>
+            <div class=form-row>
+              <label for=sign-in-password>Password</label>
+              <input id=sign-in-password type=password autocomplete=current-password />
+            </div>
+            <div class=form-row>
+              <button id=sign-in-btn type=button class=primary>Sign in</button>
+            </div>
+          </div>
+
+          <div class=auth-card>
+            <h2>Create account</h2>
+            <div class=form-row>
+              <label for=sign-up-email>Email</label>
+              <input id=sign-up-email type=email autocomplete=email />
+            </div>
+            <div class=form-row>
+              <label for=sign-up-password>Password</label>
+              <input id=sign-up-password type=password autocomplete=new-password />
+            </div>
+            <div class=form-row>
+              <label for=sign-up-phone>Phone (for SMS)</label>
+              <input id=sign-up-phone type=tel placeholder=+15551234567 autocomplete=tel />
+            </div>
+            <div class=form-row>
+              <button id=sign-up-btn type=button class=primary>Create account</button>
+            </div>
+          </div>
+        </div>
+
+        <div id=auth-error class=error hidden></div>
+        <p class=help>If you don’t have an account, use Create account. Todos are saved per user.</p>
+      </section>
+
+      <section id=todo-view class=view hidden>
+        <div class=account-bar>
+          <div class=welcome id=welcome></div>
+
+          <div class=phone-save>
+            <label for=phone-input>Phone (SMS)</label>
+            <input id=phone-input type=tel placeholder=+15551234567 />
+            <button id=save-phone-btn type=button class=secondary>Save</button>
+          </div>
+        </div>
+
+        <section class=composer aria-label=Add todo>
+          <input
+            id=new-todo-title
+            type=text
+            inputmode=text
+            autocomplete=off
+            placeholder=What needs to be done?
+            aria-label=New todo text
+          />
+
+          <input id=new-todo-due type=datetime-local aria-label=Due date and time />
+
+          <button id=add-btn type=button>Add</button>
+        </section>
+
+        <section class=list-area aria-label=Todo list>
+          <ul id=todo-list class=todo-list></ul>
+        </section>
+
+        <div id=empty-state class=empty hidden>
+          <strong>No todos yet.</strong>
+          <span>Add one above.</span>
+        </div>
+
+        <footer class=footer aria-label=Todo controls>
+          <div class=stats id=stats>
+            <span id=items-count class=pill>0 items</span>
+            <span id=active-count class=pill>0 active</span>
+          </div>
+
+          <div class=filters role=tablist aria-label=Filter todos>
+            <button type=button class=filter is-active data-filter=all>All</button>
+            <button type=button class=filter data-filter=active>Active</button>
+            <button type=button class=filter data-filter=completed>Completed</button>
+          </div>
+
+          <div class=actions>
+            <button id=clear-completed type=button class=danger>Clear completed</button>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <!-- Create/update this local file: todo-webapp/firebase-config.js -->
+    <script src=./firebase-config.js></script>
+
+    <!-- Firebase compat (no build step) -->
+    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js></script>
+    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js></script>
+    <script src=https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js></script>
+
+    <script src=./app.js></script>
+  </body>
+</html>
