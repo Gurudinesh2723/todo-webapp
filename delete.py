@@ -14,3 +14,22 @@ y = temp
 
 print('The value of x after swapping: {}'.format(x))
 print('The value of y after swapping: {}'.format(y))
+
+
+string = input()
+
+try:
+    num = int(input())
+    print(string+num)
+except (TypeError, ValueError) as e:
+    print(e)
+
+
+balance_str = "1500"
+balance_int = int(balance_str)
+
+# print the type
+print(type(balance_int))
+
+# print the value
+print(balance_int)
